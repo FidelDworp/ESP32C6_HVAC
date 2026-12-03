@@ -1,6 +1,6 @@
 # Overdracht — HVAC-controller (ESP32C6_HVAC)
 
-*Stand 23 november 2026 — Filip Delannoy (FiDel), Zarlardinge (BE)*
+*Stand 3 december 2026 (plan warmte per kring toegevoegd) — Filip Delannoy (FiDel), Zarlardinge (BE)*
 
 Dit document start een nieuw gesprek met Claude over de HVAC-controller in de kelder: verwarmingskringen, ventilatie (Begetube 350 R via AnaBoX) en de warmte-uitwisseling met de ECO-boiler. Alle details: [`README.md`](../README.md).
 
@@ -35,6 +35,10 @@ Dit document start een nieuw gesprek met Claude over de HVAC-controller in de ke
 3. NTP-timeout bij het opstarten (vermoedelijk DNS via de router bij vast IP).
 4. Overstap van de Photon naar de AnaBoX: spanning bij 100 % meten, `VENT_VMAX` nakijken.
 5. Later: kWh per pompbeurt echt berekenen; mDNS (`hvac.local`); optie harde aan/uit van de Begetube via een vrije MCP-pin.
+6. **Plan (3/12): warmte per kamer opvolgen in déze sketch** (niet in de rooms): de HVAC kent per kring de echte relaisstaat (ook via de TSTAT-pinnen), het vermogen (`power_kw`) en de gekoppelde room. Voorstel, telkens na GO:
+   - **kWh-teller per kring** = aan-tijd × `power_kw`, opgeteld (zelfde patroon als de branduren in Vakantiehuizen v1.19): bewaard in NVS om het kwartier en vóór elke geplande herstart, knop **op 0** met datum uit de browser; per kring en totaal in de webpagina en `/json` (nieuwe sleutels) → Sheet/Dashboard.
+   - Nauwkeurigheid = die van `power_kw` per kring (best één keer nameten).
+7. **Let op NTP (les uit Vakantiehuizen, 25/11):** daar gaf SNTP samen met HTTP-verkeer een crash (`sntp_request` → `udp_new` assert "Required to lock TCPIP core functionality", core 3.3.12); opgelost door SNTP weg te laten. De HVAC gebruikt `configTime()`: in het oog houden bij onverklaarde herstarts. Bovendien zet `configTime(3600, 3600, …)` het hele jaar zomertijd (+2 u), ook in de winter: bij een volgende versie nakijken (tijdzone `CET-1CEST,M3.5.0,M10.5.0/3`).
 
 ## 4. Praktisch
 
