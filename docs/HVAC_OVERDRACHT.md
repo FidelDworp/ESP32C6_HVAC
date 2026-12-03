@@ -28,19 +28,28 @@ Dit document start een nieuw gesprek met Claude over de HVAC-controller in de ke
 - v2.0 getest: 48 u zonder herstart, heap 68 % / grootste blok 247 KB.
 - Compileert in de sessie met core 3.3.12 (1,33 MB); heeft automatische prototypes nodig.
 
-## 3. Open punten
+## 3. Plan per versie
 
-1. **v2.1:** eigen Google Sheets-push uit de sketch (het Dashboard logt al). README §10 stap 5.
-2. Bij ingebruikname: testinstellingen in `/settings` vervangen (kringnamen, vermogens, room per kring); WiFi-signaal meten op de definitieve plaats.
-3. NTP-timeout bij het opstarten (vermoedelijk DNS via de router bij vast IP).
-4. Overstap van de Photon naar de AnaBoX: spanning bij 100 % meten, `VENT_VMAX` nakijken.
-5. Later: kWh per pompbeurt echt berekenen; mDNS (`hvac.local`); optie harde aan/uit van de Begetube via een vrije MCP-pin.
-6. **Plan (3/12): warmte per kamer opvolgen in déze sketch** (niet in de rooms): de HVAC kent per kring de echte relaisstaat (ook via de TSTAT-pinnen), het vermogen (`power_kw`) en de gekoppelde room. Voorstel, telkens na GO:
-   - **kWh-teller per kring** = aan-tijd × `power_kw`, opgeteld (zelfde patroon als de branduren in Vakantiehuizen v1.19): bewaard in NVS om het kwartier en vóór elke geplande herstart, knop **op 0** met datum uit de browser; per kring en totaal in de webpagina en `/json` (nieuwe sleutels) → Sheet/Dashboard.
-   - Nauwkeurigheid = die van `power_kw` per kring (best één keer nameten).
-7. **Let op NTP (les uit Vakantiehuizen, 25/11):** daar gaf SNTP samen met HTTP-verkeer een crash (`sntp_request` → `udp_new` assert "Required to lock TCPIP core functionality", core 3.3.12); opgelost door SNTP weg te laten. De HVAC gebruikt `configTime()`: in het oog houden bij onverklaarde herstarts. Bovendien zet `configTime(3600, 3600, …)` het hele jaar zomertijd (+2 u), ook in de winter: bij een volgende versie nakijken (tijdzone `CET-1CEST,M3.5.0,M10.5.0/3`).
+**Versienummers tellen gewoon door, zonder letters** (afspraak 3/12): v2.3, v2.4, … Eén stap per versie, telkens na **GO** en met een testperiode; komt er iets tussen, dan schuiven de nummers op. Het oudere plan in README §10 ("Daarna") is hierdoor vervangen.
 
-## 4. Praktisch
+**Voorbeelden** komen uit de sketch Vakantiehuizen ([repo](https://github.com/FidelDworp/VAKANTIEHUIZEN), `ESP32-C6_VAKANTIEHUIZEN_CONTROLLER.ino`, versiegeschiedenis in `docs/VERSIEGESCHIEDENIS.md`, lessen in `docs/TECHNIEK.md` §11) en de ROOM-sketch.
+
+| # | Versie | Soort werk | Wat | Voorbeeld / bron | Let op |
+|---|---|---|---|---|---|
+| 1 | **v2.3** | netwerk | **DNS-reserve bij vast IP:** `WiFi.config(ip, gw, mask, gw, 8.8.8.8)` + controle `checkStaticDns()`. Lost vermoedelijk de **NTP-timeout bij het opstarten** op (DNS via de router faalde bij vast IP) | Vakantiehuizen **v1.14d** (DNS-reserve, rij DNS in `/advanced`); ROOM **v3.13** | Eerst met de seriële monitor bevestigen dat het DNS is; zonder vast IP verandert er niets |
+| 2 | **v2.4** | tijd | **Tijdzone juist:** `configTime(3600, 3600, …)` telt het hele jaar zomertijd (klok in de winter 1 u voor). Vervangen door de Belgische regel `CET-1CEST,M3.5.0,M10.5.0/3` (`setenv("TZ", …)` + `tzset()`) | ESP-IDF tijdzones; Vakantiehuizen **v1.14c** (les SNTP) | **SNTP-crash:** in Vakantiehuizen gaf SNTP samen met HTTP-verkeer een crash om de paar minuten (`sntp_request` → `udp_new` assert "Required to lock TCPIP core functionality", core 3.3.12). De HVAC draaide wel 48 u stabiel. Treedt het toch op: eerst nagaan **waarvoor de HVAC de klok nodig heeft**, en SNTP eventueel weglaten zoals Vakantiehuizen en ROOM v3.13 |
+| 3 | **v2.5** | veiligheid | **OTA-beveiliging:** `/update` weigert bestanden met `VOLLEDIG`, `merged`, `bootloader` of `partitions` in de naam, en elk bestand zonder app-beschrijving op byte 32 (magic `0xABCD5432`) | Vakantiehuizen **v1.18c** (upload-handler van `/update`) | Werkt pas **nadat** v2.5 met het gewone `.ino.bin` geflasht is. Een volledig `.bin` via OTA kan het bord anders onopstartbaar maken |
+| 4 | **v2.6** | opkuis | **Eigen Sheets-push weg** (README §10 stap 5b): `pushToGoogleSheets()`, `gas_url` en het veld in `/settings` (staan nog in de code). Het Dashboard logt al (5a ✅) | README §10 stap 5b | `/json` moet identiek blijven: het Dashboard leest die sleutels |
+| 5 | **v2.7** | energie | **kWh-teller per kring** (warmte per kamer, beslist 3/12): aan-tijd × `power_kw`, per kring en totaal; bewaard in NVS **om het kwartier en vóór elke geplande herstart**; knop **op 0** met datum uit de browser; in de hoofdpagina en `/json` (nieuwe sleutels, na akkoord) | Vakantiehuizen **v1.19** (`burnTick()`, `burnSave()`, `/burn_reset?t=`) | **NVS-slijtage:** niet vaker dan om het kwartier schrijven · nauwkeurig zo goed als `power_kw` per kring (best één keer nameten) · telt de echte relaisstaat, ook bij override of TSTAT (zo bedoeld) · zinvol pas als de HVAC de Photon vervangt · bij een crash max. 15 min verlies |
+| 6 | Dashboard / Sheet | Sheet | **kWh per kring in de HVAC-Sheet**, via het Dashboard (dat post `/json`) | Vakantiehuizen Apps Script **v1.4a–v1.7** (kop vanzelf, `herschikKolommen_`, menu) | Nagaan of het Dashboard nieuwe `/json`-sleutels vanzelf doorgeeft of een aanpassing nodig heeft |
+| 7 | later | – | **mDNS** (`hvac.local`, enkel met geldig IP) · **kWh per pompbeurt** echt berekenen (nu vast 0,5) · optie **harde aan/uit Begetube** via een vrije MCP-pin · keuze seriële poort UART/USB | Vakantiehuizen/ROOM (mDNS werkt daar zonder problemen) | mDNS gaf vroeger fouten **samen met Matter**; Matter is weg |
+
+## 4. Bij de ingebruikname (geen code)
+
+1. Testinstellingen in `/settings` vervangen: kringnamen, **vermogens** (`power_kw`, nodig voor stap 5), room per kring; WiFi-signaal meten op de definitieve plaats.
+2. Overstap van de Photon naar de AnaBoX: spanning bij 100 % meten, `VENT_VMAX` nakijken.
+
+## 5. Praktisch
 
 - Compileren: ESP32C6 Dev Module, Flash 16 MB, Partition Custom, USB CDC On Boot Enabled, Core Debug Level None.
 - OTA: enkel `ESP32C6_HVAC.ino.bin` via `/update`. Na een update: hoofdpagina nakijken (kringen en pompen).

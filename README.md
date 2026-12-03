@@ -409,6 +409,8 @@ HVAC .70  /json  ──►  Dashboard .60 (pollt, om de 5 cycli een POST)  ─�
 
 ### Daarna — elk een eigen versie, na GO
 
+> **Achterhaald (3/12):** het actuele plan per versie staat in [`docs/HVAC_OVERDRACHT.md`](docs/HVAC_OVERDRACHT.md) §3.
+
 | Versie | Wat | Meetpunt |
 |---|---|---|
 | v2.2 | `#define Serial Serial0` beslissen: poort "UART" of "USB" (Master §3.9) | Serial zichtbaar op de gekozen poort |
