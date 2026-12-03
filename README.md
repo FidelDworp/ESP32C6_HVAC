@@ -8,7 +8,7 @@ De centrale controller in de kelder die de **verwarmingskringen**, de **ventilat
 | **Adres** | `http://192.168.0.70` (vast IP, geen mDNS) |
 | **Board** | ESP32-C6 32-pin clone, MAC `58:8C:81:32:2B:90` |
 | **Status** | 🧪 **Testopstelling** (nog niet in productie) — kringen met testinstellingen, alle 7 op room80 |
-| **Volgende stap** | v2.0 ✅ getest (48 u zonder herstart, heap 68 % / 247 KB — §10 stap 4). Nu: eigen Sheets-push weg → **v2.1** (§10 stap 5b) |
+| **Volgende stap** | **v2.3** DNS-reserve bij vast IP (lost vermoedelijk de NTP-timeout op). Volledig plan per versie: §10 "Daarna" en [`docs/HVAC_OVERDRACHT.md`](docs/HVAC_OVERDRACHT.md) §3 |
 | **Systeemdocument** | [Zarlar Master Overnamedocument](https://github.com/FidelDworp/Zarlardinge-Home-Automation/blob/main/docs/Zarlar_Master_Overnamedocument.md) — §4 gaat over deze controller |
 
 > **Leeswijzer.** §1 en §2 zijn voor wie het systeem leert kennen. §3 t.e.m. §9 beschrijven wat er nu draait. §10 en §11 beschrijven wat er nog moet gebeuren. Bij twijfel is **de sketch de waarheid**, niet dit document.
@@ -287,7 +287,7 @@ Constanten bovenaan de sketch: `VENT_VMAX`, `VENT_K`, `VENT_U_MIN_VEILIG`, `VENT
 
 | Groep | Velden |
 |---|---|
-| Algemeen | naam (`room_id`), WiFi SSID + wachtwoord, vast IP (leeg = DHCP), poll-interval (s), Google Script-URL (**leeg laten** — zie §8.2; verdwijnt in v2.1) |
+| Algemeen | naam (`room_id`), WiFi SSID + wachtwoord, vast IP (leeg = DHCP), poll-interval (s), Google Script-URL (**leeg laten** — zie §8.2; verdwijnt in v2.6) |
 | Kringen (1-7) | naam, IP of mDNS-naam van de kamer, vermogen (kW), TSTAT ja/nee + pin (10/11/12) |
 | ECO-boiler | IP of mDNS-naam, energiedrempel + hysterese (kWh), start- en stoptemperatuur (°C) |
 | SCH-boiler | referentietemperatuur (°C), volume per laag (l) |
@@ -349,7 +349,7 @@ HVAC .70  /json  ──►  Dashboard .60 (pollt, om de 5 cycli een POST)  ─�
 - Het Dashboard voegt een veld `"room"` toe; het HVAC-script negeert dat.
 - Het script schrijft één rij per bericht en houdt maximaal 1000 rijen bij; oudere rijen worden gewist.
 
-**Overgang:** v2.0 bevat nog de oude code om **zelf** te posten, maar het veld Google Script-URL in de HVAC-`/settings` is **leeg** (sinds 1 nov 2026), dus alleen het Dashboard post. Laat het leeg, anders komt elke meting dubbel in de Sheet. De code verdwijnt in **v2.1** (§10).
+**Overgang:** v2.0 bevat nog de oude code om **zelf** te posten, maar het veld Google Script-URL in de HVAC-`/settings` is **leeg** (sinds 1 nov 2026), dus alleen het Dashboard post. Laat het leeg, anders komt elke meting dubbel in de Sheet. De code verdwijnt in **v2.6** (§10).
 
 **Een scriptwijziging publiceren:** altijd *Implementaties beheren → potlood (bewerken) → nieuwe versie*, **nooit** "Nieuwe implementatie". Anders verandert de URL en moet die opnieuw in de Dashboard-`/settings`.
 
@@ -387,7 +387,7 @@ HVAC .70  /json  ──►  Dashboard .60 (pollt, om de 5 cycli een POST)  ─�
 
 > De Photon-knoppen van S-HVAC in Apple Home (*ECO => SCHUUR*, *ECO => WONING*, *HOME*) blijven: de **Photon S-HVAC stuurt nog de echte verwarming**.
 
-### Stap 5 — Google Sheets enkel via het Dashboard (v2.1)
+### Stap 5 — Google Sheets enkel via het Dashboard (code weg in v2.6)
 
 *Beslist 18 okt 2026: geen enkele controller post nog zelf naar Google (§8.2). Twee delen: eerst instellingen (geen code), daarna pas de code weghalen. Nooit samen met v2.0.*
 
@@ -399,7 +399,7 @@ HVAC .70  /json  ──►  Dashboard .60 (pollt, om de 5 cycli een POST)  ─�
 | 2 | Google Sheet | Er komen nieuwe rijen binnen via het Dashboard | Om de ±5 min één nieuwe rij |
 | 3 | `http://192.168.0.70/settings` | Veld **Google Script-URL leegmaken** en opslaan (controller herstart) | Na 30 min: geen dubbele rijen meer, wel nog rijen via het Dashboard |
 
-**5b — v2.1: de eigen Sheets-push uit de sketch halen**
+**5b — v2.6: de eigen Sheets-push uit de sketch halen** *(gepland als v2.6, zie "Daarna"; v2.1 werd intussen het wifi-herstel)*
 
 - **Weg:** `pushToGoogleSheets()`, de 5 min-timer in `loop()`, `gas_url` + `last_gas_push`, de NVS-key `gas_url`, het veld in `/settings` en `/save_settings`, `#include <WiFiClientSecure.h>`.
 - **Blijft:** `buildLogJson()` — dat is de inhoud van `/json`, die het Dashboard ophaalt. **De JSON-keys veranderen niet.**
@@ -409,15 +409,18 @@ HVAC .70  /json  ──►  Dashboard .60 (pollt, om de 5 cycli een POST)  ─�
 
 ### Daarna — elk een eigen versie, na GO
 
-> **Achterhaald (3/12):** het actuele plan per versie staat in [`docs/HVAC_OVERDRACHT.md`](docs/HVAC_OVERDRACHT.md) §3.
+*Plan van 3 dec 2026. Versienummers tellen gewoon door, zonder letters; komt er iets tussen, dan schuiven ze op. Voorbeelden (uit de sketch Vakantiehuizen) en aandachtspunten per stap: [`docs/HVAC_OVERDRACHT.md`](docs/HVAC_OVERDRACHT.md) §3.*
 
 | Versie | Wat | Meetpunt |
 |---|---|---|
-| v2.2 | `#define Serial Serial0` beslissen: poort "UART" of "USB" (Master §3.9) | Serial zichtbaar op de gekozen poort |
-| v2.3 | mDNS terug (`hvac.local`), enkel als WiFi verbonden is met een geldig IP (Master §3.14) | `http://hvac.local` werkt; `.70` blijft werken |
-| v2.4 | Geen polling/sensoren in AP-mode (Master §3.14) — eerst nakijken of dat al zo is | `/settings` blijft vlot in AP-mode |
-| ~~v2.5~~ | Ventilatie — **zit al in v2.0** | — |
-| v2.6 | **Firmwareversie zichtbaar** onderaan de hoofdpagina (en in `/settings`), enkel bij het laden van de pagina — **niet** in `/json` (geen nieuwe key). Eén `#define HVAC_VERSION` bovenaan, gebruikt in de webpagina én de opstarttekst, zodat ze nooit meer uit elkaar lopen (v1.19 toont bij het opstarten nog "v1.10") | Versie leesbaar op `http://192.168.0.70/` |
+| ~~v2.1~~ ✅ | Wifi-herstel na stroompanne (23/11) | – |
+| ~~v2.2~~ ✅ | Firmwareversie zichtbaar (`HVAC_VERSION`), herstart vanuit `loop()` (23/11) | – |
+| **v2.3** | **DNS-reserve bij vast IP** (`8.8.8.8` + controle) — vermoedelijke oorzaak van de NTP-timeout (§11 punt 1c) | NTP synchroniseert bij het opstarten; tijd juist in de opstartlog |
+| **v2.4** | **Juiste tijdzone** (nu het hele jaar zomertijd): Belgische regel `CET-1CEST,M3.5.0,M10.5.0/3` | Klok in de winter niet meer 1 u voor; geen onverklaarde herstarts (SNTP-crash in het oog houden) |
+| **v2.5** | **OTA-beveiliging**: `/update` weigert `VOLLEDIG`/`merged`/`bootloader`/`partitions` en niet-firmware | Een `.merged.bin` wordt geweigerd met uitleg; het gewone `.ino.bin` werkt |
+| **v2.6** | **Eigen Sheets-push weg** (stap 5b hierboven) | `/json` identiek · Sheet blijft gevuld via het Dashboard · heap gelijk of beter |
+| **v2.7** | **kWh-teller per kring** (warmte per kamer): aan-tijd × `power_kw`, NVS om het kwartier, knop op 0 | kWh per kring loopt op bij kringen die aan staan; overleeft een herstart |
+| later | mDNS (`hvac.local`) · kWh per pompbeurt (§11 punt 3) · harde aan/uit Begetube (§11 punt 6) · keuze seriële poort UART/USB (Master §3.9) · nakijken: geen polling in AP-modus (Master §3.14) | – |
 
 ---
 
@@ -426,13 +429,16 @@ HVAC .70  /json  ──►  Dashboard .60 (pollt, om de 5 cycli een POST)  ─�
 | # | Wat | Wanneer |
 |---|---|---|
 | 1b | **Bij ingebruikname in productie:** testinstellingen in `/settings` vervangen (namen BB, WP, BK, ZP, EP, KK, IK, echt vermogen, juiste room controller per kring). Geen codewijziging | bij overgang naar productie |
-| 1c | **NTP-timeout** bij het opstarten: tijd synchroniseert niet. Mogelijke oorzaak: met vast IP wordt de router (192.168.0.1) als DNS gebruikt. Nakijken in de opstartlog van v2.0 | open |
+| 1c | **NTP-timeout** bij het opstarten: tijd synchroniseert niet. Mogelijke oorzaak: met vast IP wordt de router (192.168.0.1) als DNS gebruikt (zelfde probleem als Vakantiehuizen, opgelost met een DNS-reserve) | **v2.3** |
 | 1d | **WiFi-signaal** opnieuw meten op de definitieve plaats (testopstelling op de grond: −71 tot −79 dBm) | bij overgang naar productie |
 | 2 | **Overstap van de Photon naar de AnaBoX v2.0** (metingen klaar, §6.4): spanning bij 100 % meten en `VENT_VMAX` nakijken | bij overgang naar productie |
 | 3 | **kWh per pompbeurt** echt berekenen (Q = m × Cp × ΔT) i.p.v. vaste 0,5 kWh | later |
 | 4 | **Witte pagina op de iPhone** bij de ventilatieslider (vermoedelijk geheugenkrapte bij herladen) | herbekijken — waarschijnlijk opgelost (grootste blok nu ~247 KB) |
-| 5 | **Google Sheets enkel via het Dashboard** — beslist; instellingen nakijken (5a) en daarna de eigen push uit de sketch halen (v2.1). Zelfde regel voor ROOM, ECO en S-ENERGY | §10 stap 5 |
+| 5 | **Google Sheets enkel via het Dashboard** — beslist; instellingen nakijken (5a) en daarna de eigen push uit de sketch halen (**v2.6**). Zelfde regel voor ROOM, ECO en S-ENERGY | §10 stap 5 |
 | 6 | *Optie:* klem 5-6 van de Begetube via een vrije MCP-pin (13-15) als harde aan/uit. Rusttoestand zo kiezen dat de unit **blijft ventileren** bij een storing. Nieuwe JSON-key enkel na afspraak | later |
+| 8 | **Klok: het hele jaar zomertijd** (`configTime(3600, 3600, …)`) | **v2.4** |
+| 9 | **OTA-beveiliging** (een volledig `.bin` via OTA kan het bord onopstartbaar maken) | **v2.5** |
+| 10 | **Warmte per kamer** = kWh-teller per kring | **v2.7** |
 | 7 | *Optie:* Sjalay-verbeteringen, één per versie (live-JSON vs. waarden enkel bij het laden van de pagina, statuscirkels, korte sectietitels) | later |
 
 ---
